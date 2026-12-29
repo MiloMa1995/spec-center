@@ -1,0 +1,15 @@
+node_modules
+data
+.git
+.ai-evidence
+.env
+.env.*
+!.env.example
+*.log
+tests
+.spec-cli.local.json
+.spec-cli
+brand
+draft.json
+annotations.json
+deny.txt

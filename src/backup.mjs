@@ -1,0 +1,11 @@
+import fs from 'node:fs';import path from 'node:path';import {DatabaseSync} from 'node:sqlite';import {sha,writeFile} from './store.mjs';
+// A separate connection holds the single SQLite write lock throughout the snapshot.
+export function backupBundle(store,destination){if(fs.existsSync(destination))throw new Error('DESTINATION_EXISTS');const target=path.resolve(destination);if(target.startsWith(store.root+path.sep))throw new Error('BACKUP_OUTSIDE_DATA');const temp=target+'.pending';if(fs.existsSync(temp))throw new Error('PENDING_EXISTS');
+ const lock=new DatabaseSync(store.file('spec.db'));let published=false,transactionActive=false;try{lock.exec('PRAGMA busy_timeout=1000; BEGIN IMMEDIATE');transactionActive=true;fs.mkdirSync(temp,{recursive:false});
+ // VACUUM INTO reads a stable WAL snapshot while lock prevents all writers.
+ store.run('VACUUM INTO ?',path.join(temp,'spec.db'));
+ for(const dir of ['docs','assets','archives'])fs.cpSync(store.file(dir),path.join(temp,dir),{recursive:true,errorOnExist:true,force:false});
+ const hashes={};function visit(dir,rel=''){for(const n of fs.readdirSync(dir)){const r=rel?rel+'/'+n:n,p=path.join(dir,n);if(fs.lstatSync(p).isSymbolicLink())throw new Error('LINK_FORBIDDEN');if(fs.statSync(p).isDirectory())visit(p,r);else hashes[r]=sha(fs.readFileSync(p));}}visit(temp);writeFile(path.join(temp,'manifest.json'),JSON.stringify(hashes,null,2));verifyBundle(temp);fs.renameSync(temp,target);published=true;return hashes;
+ }finally{try{if(transactionActive)lock.exec('ROLLBACK');}finally{lock.close();}if(!published&&fs.existsSync(temp))fs.rmSync(temp,{recursive:true});}}
+export function verifyBundle(root){const hashes=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));for(const [rel,hash]of Object.entries(hashes)){const p=path.resolve(root,rel);if(!p.startsWith(path.resolve(root)+path.sep)||sha(fs.readFileSync(p))!==hash)throw new Error('BACKUP_HASH');}
+ const d=new DatabaseSync(path.join(root,'spec.db'),{readOnly:true});try{if(d.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||d.prepare('PRAGMA foreign_key_check').all().length)throw new Error('BACKUP_DB');return Object.fromEntries(['projects','prd_docs','annotations','archive_exports','preferences'].map(t=>[t,d.prepare('SELECT count(*) n FROM '+t).get().n]));}finally{d.close();}}

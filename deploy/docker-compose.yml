@@ -1,0 +1,26 @@
+name: spec-center
+services:
+  spec:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3300:3300"
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3300
+      AUTH_MODE: cf_access
+    healthcheck:
+      test: ["CMD", "node", "-e", "const http=require('node:http');const host=new URL(process.env.PUBLIC_ORIGIN||'http://127.0.0.1:3300').host;http.get({hostname:'127.0.0.1',port:3300,path:'/healthz',headers:{Host:host}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: 128m
+    volumes:
+      - /srv/spec-center/data:/app/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

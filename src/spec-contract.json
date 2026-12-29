@@ -1,0 +1,23 @@
+{
+ "schema_version":"v1.0",
+ "versions":{"v1.0":{"modules":["sections","blocks","assets"],"compatible":true}},
+ "limits":{"draft_bytes":16777216,"image_bytes":8388608,"nodes":50000,"depth":32,"text":100000},
+ "fields":{
+  "draft":["schema_version","project","version","seq","rev","title","content"],
+  "content":["heading","intro","metadata","sections","blocks","assets"],
+  "section":["id","title","tabs","cards","tierMod","tier","subtitle","nav"],
+  "tab":["key","label","hash"],
+  "card":["block","focus"],
+  "focus":["x","y","w","h","label"],
+  "block":["id","chapter","text","rich","label","tone","decisions","images","previews"],
+  "preview":["section","tab","label"],
+  "rich":["text","tag","children","section","tab"],
+  "decision":["number","title","recommendation","reason","options"],
+  "option":["text","recommended"],
+  "asset":["hash","data"]
+ },
+ "tags":["span","ul","ol","li","p","strong","em","code","br","preview"],
+ "security":["no scripts","no external URLs","no event attributes","no prototype keys","only verified raster images"],
+ "required":["schema_version","project","version","seq","rev","title","content"],
+ "example":{"schema_version":"v1.0","project":"DEMO","version":"V1.0.0","seq":"001","rev":"R1","title":"Example","content":{"sections":[{"id":"s1","title":"Intro","cards":[{"block":"b1"}]}],"blocks":[{"id":"b1","chapter":"Intro","text":"Example"}]}}
+}

@@ -1,0 +1,14 @@
+node_modules/
+data/
+.env
+.env.*
+!.env.example
+*.db*
+*.log
+.ai-evidence/
+.spec-cli.local.json
+.spec-cli/
+brand/
+draft.json
+annotations.json
+deny.txt

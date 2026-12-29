@@ -1,0 +1,3 @@
+import fs from 'node:fs';import path from 'node:path';import {chromium} from 'playwright';
+export async function browser(t){let executablePath=chromium.executablePath();if(!fs.existsSync(executablePath)){const base=path.join(process.env.LOCALAPPDATA,'ms-playwright');const dir=fs.readdirSync(base).filter(n=>/^chromium-\d+$/.test(n)).sort().at(-1);executablePath=path.join(base,dir,'chrome-win64','chrome.exe');}const b=await chromium.launch({headless:true,executablePath});t.after(()=>b.close());return b;}
+export const evidence=()=>{const dir=process.env.EVIDENCE_DIR||'.ai-evidence';fs.mkdirSync(dir,{recursive:true});return dir;};
