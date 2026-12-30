@@ -1,4 +1,5 @@
 import {migrate} from './migration.mjs';
+import {migrateProjectVersions} from './project-versions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -18,6 +19,8 @@ export class Store {
  if(v.split('.').map(Number).reduce((a,n)=>a*1000+n,0)<3051003)throw new Error('SQLITE_VERSION_UNSUPPORTED');
  if(this.db.prepare('PRAGMA journal_mode=WAL').get().journal_mode!=='wal')throw new Error('WAL_REQUIRED');
  try{migrate(this.db,this.root);}catch(e){this.db.close();throw e;}
+ if(!this.db.prepare('PRAGMA table_info(preferences)').all().some(c=>c.name==='drawer_width'))this.db.exec('ALTER TABLE preferences ADD COLUMN drawer_width INTEGER CHECK(drawer_width BETWEEN 410 AND 10000)');
+ migrateProjectVersions(this);
  if(cleanup)try{this.tx(()=>{
  const known=new Set(this.all('SELECT sync_path FROM archive_exports').map(r=>r.sync_path));
  for(const n of fs.readdirSync(this.file('archives'))){const rel='archives/'+n;if(!known.has(rel))fs.renameSync(this.file(rel),this.file('quarantine/'+randomUUID()));}
@@ -35,7 +38,7 @@ export class Store {
  add(docId,b,owner){fields(b,['chapter','quote','comment','kind','anchor_json']);text(b.chapter,500);text(b.comment);if(typeof b.quote!=='string'||b.quote.length>10000)fail(400,'INVALID_QUOTE');
  return this.tx(()=>{const d=this.doc(docId),c=this.content(d),a=b.anchor_json;fields(a,b.kind==='text'?['block','start','end']:['block','hash','x','y']);const block=c.blocks.find(x=>x.id===a.block);if(!block)fail(400,'INVALID_ANCHOR');
  if(b.kind==='text'){if(!Number.isInteger(a.start)||!Number.isInteger(a.end)||a.start<0||a.end<=a.start||a.end>block.text.length||block.text.slice(a.start,a.end)!==b.quote)fail(400,'INVALID_ANCHOR');}
- else if(b.kind==='image'){if(!c.assets.some(x=>x.hash===a.hash)||!block.images.includes(a.hash)||!['x','y'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<=1))fail(400,'INVALID_ANCHOR');}
+ else if(b.kind==='image'){if(!c.assets.some(x=>x.hash===a.hash)||!(block.images?.includes(a.hash)||c.sections?.some(s=>s.cards?.some(card=>card.block===block.id)&&s.tabs?.some(t=>t.hash===a.hash)))||!['x','y'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<=1))fail(400,'INVALID_ANCHOR');}
  else fail(400,'INVALID_KIND');
  const r=this.run('INSERT INTO annotations(doc_id,num,chapter,quote,comment,kind,anchor_json,owner_sub,created_at) VALUES(?,?,?,?,?,?,?,?,?)',d.id,d.next_num,b.chapter,b.quote,b.comment,b.kind,JSON.stringify(a),owner,now());this.run('UPDATE prd_docs SET next_num=next_num+1 WHERE id=?',d.id);return publicAnn(this.get('SELECT * FROM annotations WHERE id=?',r.lastInsertRowid));});
  }

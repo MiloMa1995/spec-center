@@ -1,6 +1,6 @@
 import {identity} from './identity.mjs';
 export function validate(draft,contract){
- const errors=[],add=(path,code)=>errors.push({path,code}),limits=contract.limits;
+ const warnings=[],errors=[],add=(path,code)=>errors.push({path,code}),limits=contract.limits;
  let nodes=0;
  function walk(v,p='',depth=0){
   if(++nodes>limits.nodes||depth>limits.depth){add(p,'COMPLEXITY_LIMIT');return;}
@@ -63,5 +63,6 @@ export function validate(draft,contract){
    if(card.focus!==undefined&&card.focus!==null&&object(card.focus,'focus',q+'/focus'))for(const k of ['x','y','w','h'])if(!Number.isFinite(card.focus[k])||card.focus[k]<0||card.focus[k]>100)add(q+'/focus/'+k,'INVALID_GEOMETRY');
   });
  });
- return {ok:errors.length===0,errors};
+ sections.forEach((s,i)=>{if(s.tabs?.some(t=>t.hash)&&!s.cards?.some(c=>c.focus))warnings.push({path:'/content/sections/'+i,code:'IMAGE_WITHOUT_FOCUS'});});
+ return {ok:errors.length===0,errors,...(warnings.length?{warnings}:{})};
 }

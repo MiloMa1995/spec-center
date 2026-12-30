@@ -1,24 +1,6 @@
 {
   "name": "spec-center",
-  "version": "1.0.0",
-  "description": "Lightweight self-hosted PRD review and annotation hub for multi-agent workflows (Node.js + SQLite + Cloudflare Access, zero runtime LLM).",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/MiloMa1995/spec-center.git"
-  },
-  "keywords": [
-    "prd",
-    "spec",
-    "documentation",
-    "review",
-    "annotation",
-    "ai-agent",
-    "sqlite",
-    "nodejs",
-    "cloudflare-access",
-    "self-hosted"
-  ],
+  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.16"

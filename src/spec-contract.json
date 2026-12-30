@@ -17,6 +17,7 @@
   "asset":["hash","data"]
  },
  "tags":["span","ul","ol","li","p","strong","em","code","br","preview"],
+ "guide":"含配图 Tab 的章节建议设置 focus 卡片；零 focus 时返回 IMAGE_WITHOUT_FOCUS warning，不阻断发布。",
  "security":["no scripts","no external URLs","no event attributes","no prototype keys","only verified raster images"],
  "required":["schema_version","project","version","seq","rev","title","content"],
  "example":{"schema_version":"v1.0","project":"DEMO","version":"V1.0.0","seq":"001","rev":"R1","title":"Example","content":{"sections":[{"id":"s1","title":"Intro","cards":[{"block":"b1"}]}],"blocks":[{"id":"b1","chapter":"Intro","text":"Example"}]}}

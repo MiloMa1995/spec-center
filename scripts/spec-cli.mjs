@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import {validate} from '../src/validator.mjs';
+import {contract} from '../src/spec-service.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -29,6 +31,7 @@ export function argsToRequest(args){
  if(op==='publish'){
   if(fs.statSync(operand).size>16777216)throw Error('DRAFT_LIMIT');
   try{req.draft=JSON.parse(fs.readFileSync(operand,'utf8'));}catch{throw Error('INVALID_JSON');}
+  for(const w of validate(req.draft,contract).warnings||[])console.error('warning '+w.code+' '+w.path);
   for(const k of ['project','version','seq','rev'])if(options[k]!==undefined){if(req.draft[k]!==undefined&&req.draft[k]!==options[k])throw Error('OPTION_CONFLICT');req.draft[k]=options[k];}
   if(options['base-rev']!==undefined)req.baseRev=options['base-rev'];
  }
