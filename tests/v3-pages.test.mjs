@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {V3Store} from '../src/store-v3.mjs';
+import {createApp} from '../src/server.mjs';
+import {contract} from '../src/spec-service.mjs';
+import {browser} from './browser.mjs';
+test('v3 EXAMPLE_C baseline Hero and latest-only active/history mapping in actual browser',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mock-v3-pages-')),s=new V3Store(dir);
+ const publish=(doc_type,version,rev=1)=>{const d=structuredClone(contract.example);d.content.assets=[];for(const b of d.content.blocks){b.images=[];b.previews=[];}for(const section of d.content.sections){section.tabs=[];for(const card of section.cards)card.focus=null;}return s.publish({...d,project:'EXAMPLE_C',doc_type,version,seq:doc_type==='baseline'?null:'001',rev,code_sha:doc_type==='baseline'?'abcdef1':undefined,title:doc_type+' '+version},{...(rev>1?{expected_rev:rev-1}:{})});};
+ for(let rev=1;rev<=3;rev++)publish('baseline','V1.2.0',rev);
+ publish('iteration','V1.10.0');publish('iteration','V1.10.0',2);publish('iteration','V1.2.0');s.launch('EXAMPLE_C-V1.2.0-001',{},'mock-owner');
+ const c={mode:'local_dev',origin:'http://127.0.0.1:0',token:'synthetic-test-only',ips:['127.0.0.1'],host:'127.0.0.1'},server=createApp(c,s);
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));c.origin='http://127.0.0.1:'+server.address().port;
+ t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));s.close();fs.rmSync(dir,{recursive:true,force:true});});
+ const b=await browser(t),p=await b.newPage({viewport:{width:1440,height:900}});await p.goto(c.origin+'/projects/EXAMPLE_C');
+ const hero=p.getByRole('link',{name:'打开全量主 PRD',exact:true});await hero.waitFor();assert.match(await hero.getAttribute('href'),/baseline@R3$/);
+ assert.equal(await p.locator('.current-prd .prd-version-row').count(),1);assert.match(await p.locator('.current-prd').textContent(),/V1.10.0/);
+ assert.equal(await p.locator('.history-prd .prd-version-row').count(),1);assert.match(await p.locator('.history-prd').textContent(),/已上线/);
+ s.launch('EXAMPLE_C-V1.10.0-001',{},'mock-owner');await p.reload();await p.locator('.current-prd .empty-state-bar').waitFor();assert.equal(await p.locator('.history-prd .prd-version-row').count(),2);
+ assert.match(await p.locator('.history-prd .prd-version-row').first().textContent(),/V1.10.0/);
+});

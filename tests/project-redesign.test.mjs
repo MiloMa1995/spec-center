@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {fixture} from './helpers.mjs';
+import {browser,evidence} from './browser.mjs';
+import {dispatch,contract} from '../src/spec-service.mjs';
+test('approved project hero, current/empty states and stable system home profiles',async t=>{
+ const f=await fixture(t),b=await browser(t),p=await b.newPage({viewport:{width:1440,height:900}});
+ const publish=(version,seq,title,status)=>{const d=structuredClone(contract.example);Object.assign(d,{project:'EXAMPLE_C',version,seq,title});const r=dispatch(f.store,{op:'publish',draft:d});assert.equal(r.ok,true);f.store.run('UPDATE prd_docs SET status=? WHERE id=?',status,r.data.id);return r.data;};
+ publish('V1.2.0','999','合成全量产品 PRD','launched');publish('V1.1.0','001','合成历史功能','launched');const active=publish('V1.3.0','001','合成进行中需求','pending_review');
+ await p.goto(f.c.origin);await p.locator('.knowledge-card').first().waitFor();
+ const card=p.locator('.knowledge-card').filter({has:p.locator('.cover-project',{hasText:'EXAMPLE_C'})});
+ assert.equal(await card.locator('.cover-sub').textContent(),'An example release summary.');assert.equal(await card.locator('.card-summary').textContent(),'An example release summary.');assert.equal(await card.locator('.copy-code').count(),0);const spacing=await card.evaluate(n=>({gap:n.querySelector('.card-summary').getBoundingClientRect().top-n.querySelector('h4').getBoundingClientRect().bottom,subtitle:getComputedStyle(n.querySelector('.cover-sub')).lineHeight,height:n.querySelector('.cover-sub').getBoundingClientRect().height}));assert.ok(spacing.gap<=8);assert.ok(spacing.height<=parseFloat(spacing.subtitle)+1);
+ await p.screenshot({path:path.join(evidence(),'home-1440.png'),fullPage:true});
+ await p.goto(f.c.origin+'/projects/EXAMPLE_C');await p.locator('.current-prd tbody tr').waitFor();
+ assert.equal(await p.locator('.master-prd').count(),0);assert.equal(await p.locator('.master-code-chip').textContent(),'EXAMPLE_C-V1.2.0-999@R1');
+ assert.equal(await p.locator('.table-card').count(),2);assert.equal(await p.locator('.current-prd colgroup col').count(),6);assert.equal(await p.locator('.history-prd colgroup col').count(),6);
+ const widths=await p.locator('colgroup').evaluateAll(ns=>ns.map(n=>[...n.children].map(c=>c.getBoundingClientRect().width)));assert.deepEqual(widths[0],widths[1]);
+ assert.equal(await p.locator('.project-sub').textContent(),'An example release summary. · 唯一编号前缀 EXAMPLE_C');const align=await p.locator('.ver-table').evaluateAll(tables=>tables.map(table=>{const cells=[...table.querySelectorAll('th,td')];const head=table.closest('.table-card').querySelector('.head-count').getBoundingClientRect();return {middle:cells.every(c=>getComputedStyle(c).verticalAlign==='middle'),right:Math.abs(table.querySelector('.btn-secondary').getBoundingClientRect().right-head.right)};}));assert.ok(align.every(a=>a.middle&&a.right<1));await p.screenshot({path:path.join(evidence(),'project-1440-with-current.png'),fullPage:true});
+ await p.setViewportSize({width:390,height:844});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await p.locator('.current-prd .btn-secondary').evaluate(n=>Math.round(n.getBoundingClientRect().width)),await p.locator('.current-prd .action-cell').evaluate(n=>Math.round(n.getBoundingClientRect().width)));
+ await p.screenshot({path:path.join(evidence(),'project-390.png'),fullPage:true});
+ f.store.run("UPDATE prd_docs SET status='launched' WHERE id=?",active.id);await p.setViewportSize({width:1440,height:900});await p.reload();await p.locator('.empty-hint-link').waitFor();assert.equal(await p.locator('.current-prd tbody tr').count(),0);assert.equal(await p.locator('.current-prd .empty-hint-link').getAttribute('href'),'/review/EXAMPLE_C-V1.2.0-999@R1');
+ await p.screenshot({path:path.join(evidence(),'project-1440-empty.png'),fullPage:true});
+});

@@ -22,9 +22,17 @@ export function validate(draft,contract){
  const array=(v,p,optional=false)=>{if(v===undefined&&optional)return [];if(!Array.isArray(v)){add(p,'ARRAY_REQUIRED');return [];}if(v.length>10000)add(p,'ARRAY_LIMIT');return v;};
  walk(draft);
  if(!object(draft,'draft',''))return {ok:false,errors};
- for(const k of contract.required)if(!Object.hasOwn(draft,k))add('/'+k,'REQUIRED');
+ for(const k of contract.required.filter(k=>draft.schema_version!=='v2.0'||!['project','version'].includes(k)))if(!Object.hasOwn(draft,k))add('/'+k,'REQUIRED');
  if(!contract.versions[draft.schema_version]?.compatible)add('/schema_version','UNSUPPORTED_SCHEMA');
- try{identity(draft.project,draft.version,draft.seq,draft.rev);}catch{add('/project','INVALID_IDENTITY');}
+ if(draft.schema_version==='v2.0'){
+ const project=draft.project_code??draft.project,version=draft.system_version??draft.version;
+ if(!/^[A-Z][A-Z0-9_-]{1,30}$/.test(project||'')||!/^V\d+\.\d+\.\d+$/.test(version||''))add('/project','INVALID_IDENTITY');
+ if((draft.project_code&&draft.project&&draft.project_code!==draft.project)||(draft.system_version&&draft.version&&draft.system_version!==draft.version))add('/project','ALIAS_CONFLICT');
+ if(!Number.isSafeInteger(draft.rev)||draft.rev<1)add('/rev','INVALID_REV');
+ if(!['baseline','iteration'].includes(draft.doc_type))add('/doc_type','INVALID_TYPE');
+ if(draft.doc_type==='baseline'){if(draft.seq!==null)add('/seq','INVALID_SEQ');if(!/^[a-f0-9]{7,40}$/i.test(draft.code_sha||''))add('/code_sha','BASELINE_SHA_REQUIRED');}
+ else if(!/^(?!000|999)\d{3}$/.test(draft.seq||''))add('/seq','INVALID_SEQ');
+ }else try{identity(draft.project,draft.version,draft.seq,draft.rev);}catch{add('/project','INVALID_IDENTITY');}
  string(draft.title,'/title');
  if(!object(draft.content,'content','/content'))return {ok:false,errors};
  const c=draft.content,blocks=array(c.blocks,'/content/blocks'),sections=array(c.sections,'/content/sections'),assets=array(c.assets,'/content/assets',true);
@@ -43,8 +51,8 @@ export function validate(draft,contract){
  };
  blocks.forEach((b,i)=>{
   const p='/content/blocks/'+i;if(!object(b,'block',p))return;unique(ids,b.id,p+'/id');string(b.chapter,p+'/chapter');string(b.text,p+'/text',true);
-  if(b.rich!==undefined)rich(b.rich,p+'/rich');
-  for(const k of ['label','tone'])if(b[k]!==undefined)string(b[k],p+'/'+k,true);
+  if(b.rich!==undefined){rich(b.rich,p+'/rich');const plain=r=>typeof r?.text==='string'?r.text:(r?.children||[]).map(plain).join('');if(plain(b.rich).replace(/\s/g,'')!==b.text.replace(/\s/g,''))add(p+'/rich','RICH_TEXT_MISMATCH');}
+  if(b.engineering!==undefined&&typeof b.engineering!=='boolean')add(p+'/engineering','BOOLEAN_REQUIRED');for(const k of ['label','tone'])if(b[k]!==undefined)string(b[k],p+'/'+k,true);
   array(b.images,p+'/images',true).forEach((h,j)=>{if(!hashes.has(h))add(p+'/images/'+j,'UNKNOWN_ASSET');});
   array(b.previews,p+'/previews',true).forEach((v,j)=>{if(object(v,'preview',p+'/previews/'+j))for(const k of ['section','tab','label'])string(v[k],p+'/previews/'+j+'/'+k,k!=='section');});
   array(b.decisions,p+'/decisions',true).forEach((v,j)=>{
@@ -59,7 +67,7 @@ export function validate(draft,contract){
   if(s.tierMod!==undefined&&typeof s.tierMod!=='boolean')add(p+'/tierMod','BOOLEAN_REQUIRED');
   array(s.tabs,p+'/tabs',true).forEach((t,j)=>{const q=p+'/tabs/'+j;if(object(t,'tab',q)){string(t.key,q+'/key');string(t.label,q+'/label');if(t.hash!==null&&!hashes.has(t.hash))add(q+'/hash','UNKNOWN_ASSET');}});
   array(s.cards,p+'/cards').forEach((card,j)=>{
-   const q=p+'/cards/'+j;if(!object(card,'card',q))return;if(!ids.has(card.block))add(q+'/block','UNKNOWN_BLOCK');
+   const q=p+'/cards/'+j;if(card.focus&&(card.focus.x+card.focus.w>100||card.focus.y+card.focus.h>100))add(q+'/focus','INVALID_GEOMETRY');if(!object(card,'card',q))return;if(card.focus?.tab!==undefined&&!s.tabs?.some(t=>t.key===card.focus.tab))add(q+'/focus/tab','UNKNOWN_TAB');if(!ids.has(card.block))add(q+'/block','UNKNOWN_BLOCK');
    if(card.focus!==undefined&&card.focus!==null&&object(card.focus,'focus',q+'/focus'))for(const k of ['x','y','w','h'])if(!Number.isFinite(card.focus[k])||card.focus[k]<0||card.focus[k]>100)add(q+'/focus/'+k,'INVALID_GEOMETRY');
   });
  });

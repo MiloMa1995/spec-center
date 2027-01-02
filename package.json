@@ -18,7 +18,9 @@
     "test:archive": "node --test tests/archive.test.mjs",
     "test:xss": "node --test tests/xss.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
-    "test:deploy": "node --test tests/deploy.test.mjs"
+    "test:deploy": "node --test tests/deploy.test.mjs",
+    "typecheck": "node scripts/check-syntax.mjs",
+    "lint": "node scripts/check-contract.mjs"
   },
   "dependencies": {
     "jose": "6.3.1",

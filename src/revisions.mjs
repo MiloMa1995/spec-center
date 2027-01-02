@@ -1,8 +1,10 @@
 import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import {identity,parseCode} from './identity.mjs';
+import {parseV3Code} from './store-v3.mjs';
 import {sha,writeFile,fail,now,publicAnn} from './store.mjs';
 export function publishContent(store,content,meta,baseRev){
+ if(store.publish)return store.publish({...meta,doc_type:meta.doc_type||(meta.seq==='999'?'baseline':'iteration'),content},{expected_rev:baseRev===undefined?undefined:Number(String(baseRev).replace(/^R/,'')),incorporated_ids:meta.incorporated_ids||[]});
  const code=identity(meta.project,meta.version,meta.seq,meta.rev);
  return store.tx(()=>{
   const latest=store.get('SELECT MAX(rev) rev FROM prd_docs WHERE spec_key=?',code.spec_key).rev;
@@ -19,6 +21,7 @@ export function publishContent(store,content,meta,baseRev){
  });
 }
 export function list(store,project){
+ if(store.listDocs)return store.listDocs({project,all:true});
  if(project!==undefined&&!/^[A-Z][A-Z0-9_-]{1,30}$/.test(project))fail(400,'PROJECT_CODE');
  return store.all(`SELECT d.id,d.project_code,d.version,d.title,d.full_code,d.rev,d.spec_key,d.status,d.is_archived,d.imported_at,
  (SELECT MAX(rev) FROM prd_docs r WHERE r.spec_key=d.spec_key) current_rev,
@@ -26,6 +29,12 @@ export function list(store,project){
  FROM prd_docs d${project?' WHERE project_code=?':''} ORDER BY spec_key,rev`,...(project?[project]:[]));
 }
 export function pull(store,code){
+ if(store.getByCode)return store.tx(()=>{
+  const d=store.getByCode(code),content=store.content(d),readback=sha(JSON.stringify(content));
+  content.assets=content.assets.map(a=>{const bytes=fs.readFileSync(store.file(a.url.slice(1)));if(sha(bytes)!==a.hash)fail(503,'ASSET_INTEGRITY');return {hash:a.hash,data:'data:'+a.mime+';base64,'+bytes.toString('base64')};});
+  content.metadata=content.metadata?.filter(s=>!s.startsWith('SPEC_REVIEW_V1:'));
+  return {draft:{schema_version:d.schema_version,project:d.project_code,version:d.version,doc_type:d.doc_type,seq:d.seq,rev:'R'+d.rev,code_sha:d.code_sha,title:d.title,content},readback,annotations:store.annotations(d.id).filter(a=>a.status==='open')};
+ });
  parseCode(code);return store.tx(()=>{
   const d=store.get('SELECT * FROM prd_docs WHERE full_code=?',code);if(!d)fail(404,'NOT_FOUND');
   const content=store.content(d);
@@ -34,10 +43,12 @@ export function pull(store,code){
    return {hash:a.hash,data:'data:'+a.mime+';base64,'+b.toString('base64')};
   });
   const draft={schema_version:d.schema_version,project:d.project_code,version:d.version,seq:d.spec_key.slice(-3),rev:'R'+d.rev,title:d.title,content};
-  return {draft,annotations:store.all("SELECT * FROM annotations WHERE doc_id=? AND status='open' ORDER BY num",d.id).map(publicAnn)};
+  const readback=sha(JSON.stringify(store.content(d)));
+  content.metadata=content.metadata?.filter(s=>!s.startsWith('SPEC_REVIEW_V1:'));
+  return {draft,readback,annotations:store.all("SELECT * FROM annotations WHERE doc_id=? AND status='open' ORDER BY num",d.id).map(publicAnn)};
  });
 }
 export function resolveCode(store,code,ids,note,archive=true){
- parseCode(code);
+ if(store.getByCode)parseV3Code(code);else parseCode(code);
  return store.resolve({ids,resolution_note:note},{code,archive});
 }

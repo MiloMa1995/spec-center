@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {V3Store} from '../src/store-v3.mjs';
+import {createApp} from '../src/server.mjs';
+test('v3 API retains origin/host guards and returns complete latest-open conflict',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'mock-v3-api-')),s=new V3Store(root);
+ s.registerProject({code:'MOCK',name:'Synthetic',subtitle:'Synthetic system'});
+ const row=s.publish({project:'MOCK',version:'V1.2.0',seq:'001',doc_type:'iteration',rev:1,title:'Mock',content:{blocks:[{id:'b1',chapter:'mock',text:'Synthetic'}],assets:[]}});
+ const c={mode:'local_dev',origin:'http://127.0.0.1:0',token:'synthetic-test-only',ips:['127.0.0.1'],host:'127.0.0.1'};
+ const server=createApp(c,s);await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));c.origin='http://127.0.0.1:'+server.address().port;
+ t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));s.close();fs.rmSync(root,{recursive:true,force:true});});
+ const call=async(p,method='GET',body,extra={})=>{const response=await fetch(c.origin+p,{method,headers:{Origin:c.origin,'Content-Type':'application/json',...extra},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,data:await response.json()};};
+ assert.equal((await call('/api/docs')).data.data[0].can_annotate,true);
+ const added=await call('/api/docs/'+row.id+'/annotations','POST',{chapter:'mock',quote:'Synthetic',comment:'Synthetic note',kind:'text',anchor_json:{block:'b1',start:0,end:9}});assert.equal(added.status,201);
+ assert.equal((await call('/api/docs/'+row.id+'/status','PATCH',{status:'approved'})).status,422);
+ const blocked=await call('/api/docs/'+row.id+'/status','PATCH',{status:'launched'});assert.equal(blocked.status,409);assert.equal(blocked.data.error.code,'OPEN_NOTES_ON_LAUNCH');assert.equal(blocked.data.error.notes.length,1);
+ assert.equal((await call('/api/docs/'+row.id+'/status','PATCH',{status:'launched'},{Origin:'http://mock.invalid'})).status,403);
+ assert.equal((await call('/api/docs/'+row.id+'/status','PATCH',{status:'launched',waiver_reason:'Synthetic waiver'})).status,200);
+ assert.equal((await call('/api/annotations/'+added.data.data.id,'PATCH',{comment:'new'})).status,409);
+ assert.equal((await call('/api/docs/by-code?code=MOCK-V1.2.0-001@R1')).status,200);
+ assert.equal((await call('/api/ai/annotations')).status,403);
+});

@@ -4,7 +4,7 @@ import {fixture,annotation} from './helpers.mjs';
 import {browser,evidence} from './browser.mjs';
 import path from 'node:path';
 
-test('same PRD card toggles spotlight while annotation click preserves it',async t=>{
+test('same PRD card toggles spotlight while annotation click preserves it',async t=>{if(!process.env.SPEC_EXAMPLE_HTML){t.skip('External example HTML not supplied; internal reference excluded');return;}
  const f=await fixture(t,true),b=await browser(t),p=await b.newPage();await p.goto(f.c.origin+'/review?id=1');
  const card=p.locator('.split-right .dim-card').first();await card.waitFor();
  await card.locator('h3').click();const box=p.locator('.spotlight:visible');assert.equal(await box.count(),1);

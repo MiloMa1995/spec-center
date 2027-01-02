@@ -9,7 +9,7 @@ export function rich(n){
  if(['script','style','iframe','object','template','svg'].includes(n.tagName))return null;
  const children=(n.childNodes||[]).map(rich).filter(Boolean);
  if(attr(n,'data-preview-sec')||attr(n,'data-scroll-target'))return {tag:'preview',section:attr(n,'data-preview-sec')||attr(n,'data-scroll-target'),tab:attr(n,'data-preview-tab'),children};
- return {tag:['ul','ol','li','p','strong','em','code','br'].includes(n.tagName)?n.tagName:'span',children};
+ return {tag:['ul','ol','li','p','strong','em','code','br','table','thead','tbody','tr','th','td'].includes(n.tagName)?n.tagName:'span',children};
 }
 export function details(tree,section,node){
  const head=first(node,'sec-head');section.tierMod=has(first(head,'tier-pill'),'is-mod');section.tier=plain(first(head,'tier-pill')).trim();section.subtitle=plain(first(head,'sec-sub')).trim();

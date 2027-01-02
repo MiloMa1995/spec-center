@@ -9,9 +9,9 @@ export function migrateProjectVersions(store){
  store.tx(()=>{
  store.db.exec("CREATE TABLE project_profiles(project_code TEXT PRIMARY KEY REFERENCES projects,subtitle TEXT NOT NULL) STRICT; CREATE TABLE project_versions(project_code TEXT NOT NULL REFERENCES projects,version TEXT NOT NULL,title TEXT NOT NULL,summary TEXT NOT NULL,PRIMARY KEY(project_code,version)) STRICT;");
  for(const [code,name,subtitle,version,title,summary] of [
- ['EXAMPLE_A','Example Alpha','Example project Alpha','V1.0.0','Example release','An example release summary.'],
- ['EXAMPLE_B','Example Beta','Example project Beta','V1.1.0','Example release','An example release summary.'],
- ['EXAMPLE_C','Example Gamma','Example project Gamma','V1.2.0','Example release','An example release summary.']]){
+ ['EXAMPLE_A','Example release','An example release summary.','V1.0.0','Example release','An example release summary.'],
+ ['EXAMPLE_B','Example release','An example release summary.','V1.1.0','Example release','An example release summary.'],
+ ['EXAMPLE_C','Example release','An example release summary.','V1.2.0','Example release','An example release summary.']]){
  store.run('INSERT INTO projects(project_code,name) VALUES(?,?) ON CONFLICT(project_code) DO UPDATE SET name=excluded.name',code,name);
  store.run('INSERT INTO project_profiles VALUES(?,?)',code,subtitle);
  store.run('INSERT INTO project_versions VALUES(?,?,?,?)',code,version,title,summary);

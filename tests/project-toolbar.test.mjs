@@ -20,6 +20,6 @@ test('toolbar over ten rows including revisions keeps native checkbox and approv
   await p.setViewportSize({width,height:900});assert.equal(await p.locator('.knowledge-grid').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),columns,'columns at '+width);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+width);
   const box=await checkbox.boundingBox();assert.ok(box.width<=20&&box.height<=20,'checkbox at '+width);
-  if([1440,1024,390].includes(width))await p.screenshot({path:path.join(process.env.SPEC_UI_EVIDENCE||f.dir,'toolbar-'+width+'.png'),fullPage:true});
+  if([1440,1024,390].includes(width))await p.screenshot({path:path.join(process.env.EXAMPLE_B_UI_EVIDENCE||f.dir,'toolbar-'+width+'.png'),fullPage:true});
  }
 });

@@ -1,4 +1,5 @@
 import {migrate} from './migration.mjs';
+import {V3Store} from './store-v3.mjs';
 import {migrateProjectVersions} from './project-versions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +14,9 @@ export function id(v){if(!/^[1-9][0-9]*$/.test(String(v))||!Number.isSafeInteger
 export const publicAnn = a => {const {owner_sub,...safe}=a;return {...safe,anchor_json:JSON.parse(a.anchor_json)};};
 export function writeFile(file,bytes){const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
 export class Store {
- constructor(root,{cleanup=true}={}){this.root=path.resolve(root);fs.mkdirSync(this.root,{recursive:true});for(const p of ['assets','docs','archives','quarantine'])fs.mkdirSync(this.file(p),{recursive:true});
+ constructor(root,{cleanup=true}={}){this.root=path.resolve(root);
+ const existing=path.join(this.root,'spec.db');if(fs.existsSync(existing)){const probe=new DatabaseSync(existing,{readOnly:true});let version;try{version=probe.prepare('PRAGMA user_version').get().user_version;}finally{probe.close();}if(version===3)return new V3Store(root);}
+ fs.mkdirSync(this.root,{recursive:true});for(const p of ['assets','docs','archives','quarantine'])fs.mkdirSync(this.file(p),{recursive:true});
  this.db=new DatabaseSync(this.file('spec.db'));this.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000; PRAGMA synchronous=FULL;');
  const v=this.db.prepare('SELECT sqlite_version() v').get().v;
  if(v.split('.').map(Number).reduce((a,n)=>a*1000+n,0)<3051003)throw new Error('SQLITE_VERSION_UNSUPPORTED');
@@ -36,9 +39,9 @@ export class Store {
  annotations(docId){return this.all('SELECT * FROM annotations WHERE doc_id=? ORDER BY num',docId).map(publicAnn);}
  detail(docId){const d=this.doc(docId,true);const {doc_path,...safe}=d;return {...safe,content:this.content(d),annotations:this.annotations(d.id)};}
  add(docId,b,owner){fields(b,['chapter','quote','comment','kind','anchor_json']);text(b.chapter,500);text(b.comment);if(typeof b.quote!=='string'||b.quote.length>10000)fail(400,'INVALID_QUOTE');
- return this.tx(()=>{const d=this.doc(docId),c=this.content(d),a=b.anchor_json;fields(a,b.kind==='text'?['block','start','end']:['block','hash','x','y']);const block=c.blocks.find(x=>x.id===a.block);if(!block)fail(400,'INVALID_ANCHOR');
+ return this.tx(()=>{const d=this.doc(docId),c=this.content(d),a=b.anchor_json;fields(a,b.kind==='text'?['block','start','end']:['block','hash','x','y','w','h']);const block=c.blocks.find(x=>x.id===a.block);if(!block)fail(400,'INVALID_ANCHOR');
  if(b.kind==='text'){if(!Number.isInteger(a.start)||!Number.isInteger(a.end)||a.start<0||a.end<=a.start||a.end>block.text.length||block.text.slice(a.start,a.end)!==b.quote)fail(400,'INVALID_ANCHOR');}
- else if(b.kind==='image'){if(!c.assets.some(x=>x.hash===a.hash)||!(block.images?.includes(a.hash)||c.sections?.some(s=>s.cards?.some(card=>card.block===block.id)&&s.tabs?.some(t=>t.hash===a.hash)))||!['x','y'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<=1))fail(400,'INVALID_ANCHOR');}
+ else if(b.kind==='image'){if((a.w!==undefined||a.h!==undefined)&&(!['w','h'].every(k=>Number.isFinite(a[k])&&a[k]>0&&a[k]<=1)||a.x+a.w>1||a.y+a.h>1))fail(400,'INVALID_ANCHOR');if(!c.assets.some(x=>x.hash===a.hash)||!(block.images?.includes(a.hash)||c.sections?.some(s=>s.cards?.some(card=>card.block===block.id)&&s.tabs?.some(t=>t.hash===a.hash)))||!['x','y'].every(k=>Number.isFinite(a[k])&&a[k]>=0&&a[k]<=1))fail(400,'INVALID_ANCHOR');}
  else fail(400,'INVALID_KIND');
  const r=this.run('INSERT INTO annotations(doc_id,num,chapter,quote,comment,kind,anchor_json,owner_sub,created_at) VALUES(?,?,?,?,?,?,?,?,?)',d.id,d.next_num,b.chapter,b.quote,b.comment,b.kind,JSON.stringify(a),owner,now());this.run('UPDATE prd_docs SET next_num=next_num+1 WHERE id=?',d.id);return publicAnn(this.get('SELECT * FROM annotations WHERE id=?',r.lastInsertRowid));});
  }

@@ -1,5 +1,5 @@
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {Store} from '../src/store.mjs';import {importPrd} from '../src/importer.mjs';import {createApp} from '../src/server.mjs';
-export const R4=process.env.SPEC_REFERENCE_HTML;
+export const R4=process.env.SPEC_EXAMPLE_HTML;
 export const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 export async function fixture(t,real=false){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'spec-')),store=new Store(path.join(dir,'data'));const source=path.join(dir,'source.html');fs.writeFileSync(source,'<h1>Mock</h1><p>synthetic quote &lt;img src=x onerror=alert(1)&gt;</p><img src="data:image/png;base64,'+png+'">');const first=importPrd(store,real?R4:source,{project:'DEMO',version:'V1.2.0',title:'合成测试',name:'合成项目'});
  const c={mode:'local_dev',origin:'http://127.0.0.1:0',token:'synthetic-test-only',ips:['127.0.0.1'],host:'127.0.0.1'},server=createApp(c,store);await new Promise(r=>server.listen(0,'127.0.0.1',r));c.origin='http://127.0.0.1:'+server.address().port;

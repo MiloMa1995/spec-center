@@ -1,24 +1,394 @@
 {
- "schema_version":"v1.0",
- "versions":{"v1.0":{"modules":["sections","blocks","assets"],"compatible":true}},
- "limits":{"draft_bytes":16777216,"image_bytes":8388608,"nodes":50000,"depth":32,"text":100000},
- "fields":{
-  "draft":["schema_version","project","version","seq","rev","title","content"],
-  "content":["heading","intro","metadata","sections","blocks","assets"],
-  "section":["id","title","tabs","cards","tierMod","tier","subtitle","nav"],
-  "tab":["key","label","hash"],
-  "card":["block","focus"],
-  "focus":["x","y","w","h","label"],
-  "block":["id","chapter","text","rich","label","tone","decisions","images","previews"],
-  "preview":["section","tab","label"],
-  "rich":["text","tag","children","section","tab"],
-  "decision":["number","title","recommendation","reason","options"],
-  "option":["text","recommended"],
-  "asset":["hash","data"]
- },
- "tags":["span","ul","ol","li","p","strong","em","code","br","preview"],
- "guide":"含配图 Tab 的章节建议设置 focus 卡片；零 focus 时返回 IMAGE_WITHOUT_FOCUS warning，不阻断发布。",
- "security":["no scripts","no external URLs","no event attributes","no prototype keys","only verified raster images"],
- "required":["schema_version","project","version","seq","rev","title","content"],
- "example":{"schema_version":"v1.0","project":"DEMO","version":"V1.0.0","seq":"001","rev":"R1","title":"Example","content":{"sections":[{"id":"s1","title":"Intro","cards":[{"block":"b1"}]}],"blocks":[{"id":"b1","chapter":"Intro","text":"Example"}]}}
+  "schema_version": "v2.0",
+  "versions": {
+    "v1.0": {
+      "modules": [
+        "sections",
+        "blocks",
+        "assets"
+      ],
+      "compatible": true
+    },
+    "v2.0": {
+      "compatible": true,
+      "modules": [
+        "sections",
+        "blocks",
+        "assets"
+      ]
+    }
+  },
+  "limits": {
+    "draft_bytes": 16777216,
+    "image_bytes": 8388608,
+    "nodes": 50000,
+    "depth": 32,
+    "text": 100000
+  },
+  "fields": {
+    "draft": [
+      "schema_version",
+      "project",
+      "version",
+      "seq",
+      "rev",
+      "title",
+      "content",
+      "project_code",
+      "system_version",
+      "doc_type",
+      "code_sha",
+      "incorporated_ids",
+      "summary"
+    ],
+    "content": [
+      "heading",
+      "intro",
+      "metadata",
+      "sections",
+      "blocks",
+      "assets"
+    ],
+    "section": [
+      "id",
+      "title",
+      "tabs",
+      "cards",
+      "tierMod",
+      "tier",
+      "subtitle",
+      "nav"
+    ],
+    "tab": [
+      "key",
+      "label",
+      "hash"
+    ],
+    "card": [
+      "block",
+      "focus"
+    ],
+    "focus": [
+      "x",
+      "y",
+      "w",
+      "h",
+      "label",
+      "tab"
+    ],
+    "block": [
+      "id",
+      "chapter",
+      "text",
+      "rich",
+      "label",
+      "tone",
+      "decisions",
+      "images",
+      "previews",
+      "engineering"
+    ],
+    "preview": [
+      "section",
+      "tab",
+      "label"
+    ],
+    "rich": [
+      "text",
+      "tag",
+      "children",
+      "section",
+      "tab"
+    ],
+    "decision": [
+      "number",
+      "title",
+      "recommendation",
+      "reason",
+      "options"
+    ],
+    "option": [
+      "text",
+      "recommended"
+    ],
+    "asset": [
+      "hash",
+      "data"
+    ]
+  },
+  "tags": [
+    "span",
+    "ul",
+    "ol",
+    "li",
+    "p",
+    "strong",
+    "em",
+    "code",
+    "br",
+    "preview",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td"
+  ],
+  "guide": "新稿建议六章：产品概述、方案与范围、业务流程、功能与设计、验收标准、变更记录；小改仅补受影响条目，旧稿不强补。保留稳定 block/section ID 与原锚点。含配图 Tab 的章节建议设置 focus 卡片；零 focus 时返回 IMAGE_WITHOUT_FOCUS warning，不阻断发布。按原稿、原意见、新稿逐项对照；本地 check 只拦确定的结构化矛盾，语义未知交人复核，发布回读后才定向 resolve。 按功能模块拆独立 card + block；多 Tab 配图填写 focus.tab（section.tabs[].key）。图片 anchor_json 的 x/y/w/h 为原图 0..1 归一化区域，旧 x/y 单点仍兼容；pull 提供坐标描述，不自动裁图。 从主PRD发起增量时，在metadata写SPEC_SOURCE_V1:主PRD完整编号:批注ID,批注ID；系统验证同项目已上线主稿与原批注。主稿正文保持不变，展示去向。新基线上线并引用相同来源后再定向resolve旧批注归档。 仅纯工程实现细节块标engineering:true，业务规则与正反例不得标此字段。关联工单metadata用“关联工单：JOB-编号 (工单UUID)”纯标识，界面按严格UUID拼接平台链接。",
+  "security": [
+    "no scripts",
+    "no external URLs",
+    "no event attributes",
+    "no prototype keys",
+    "only verified raster images"
+  ],
+  "required": [
+    "schema_version",
+    "project",
+    "version",
+    "seq",
+    "rev",
+    "title",
+    "content"
+  ],
+  "example": {
+    "schema_version": "v1.0",
+    "project": "DEMO",
+    "version": "V1.0.0",
+    "seq": "001",
+    "rev": "R1",
+    "title": "Example",
+    "content": {
+      "sections": [
+        {
+          "id": "s1",
+          "title": "产品概述",
+          "cards": [
+            {
+              "block": "b1"
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": "方案与范围",
+          "cards": [
+            {
+              "block": "b2"
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": "业务流程",
+          "cards": [
+            {
+              "block": "b3"
+            }
+          ]
+        },
+        {
+          "id": "s4",
+          "title": "功能与设计",
+          "cards": [
+            {
+              "block": "b4"
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "title": "验收标准",
+          "cards": [
+            {
+              "block": "b5"
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": "变更记录",
+          "cards": [
+            {
+              "block": "b6"
+            }
+          ]
+        }
+      ],
+      "blocks": [
+        {
+          "id": "b1",
+          "chapter": "产品概述",
+          "text": "目标与对象"
+        },
+        {
+          "id": "b2",
+          "chapter": "方案与范围",
+          "text": "方案、范围与不做项"
+        },
+        {
+          "id": "b3",
+          "chapter": "业务流程",
+          "text": "正常、异常与恢复"
+        },
+        {
+          "id": "b4",
+          "chapter": "功能与设计",
+          "text": "行为、状态、图片与接口引用"
+        },
+        {
+          "id": "b5",
+          "chapter": "验收标准",
+          "text": "相同输入下应变与应保持的结果"
+        },
+        {
+          "id": "b6",
+          "chapter": "变更记录",
+          "text": "原条目、原意见、修改与验收影响"
+        }
+      ]
+    }
+  },
+  "vague_words": [
+    "识别关键字后",
+    "自动处理",
+    "按需选择",
+    "合理提示",
+    "适当限制",
+    "支持筛选",
+    "失败可重试",
+    "及时同步",
+    "友好报错",
+    "正确展示",
+    "正常流转",
+    "智能匹配",
+    "灵活配置",
+    "默认处理",
+    "根据情况",
+    "相关数据",
+    "优化体验",
+    "完善校验",
+    "兼容处理",
+    "必要时"
+  ],
+  "terminology": {
+    "system_version": "系统版本号",
+    "rev": "PRD 版本"
+  },
+  "v3": {
+    "baseline": {
+      "seq": null,
+      "status": [
+        "online",
+        "superseded"
+      ],
+      "code_sha": "7..40 hex"
+    },
+    "iteration": {
+      "seq": "001..998",
+      "status": [
+        "in_progress",
+        "launched"
+      ]
+    }
+  },
+  "example_v3": {
+    "schema_version": "v2.0",
+    "project": "DEMO",
+    "version": "V1.0.0",
+    "seq": "001",
+    "rev": 1,
+    "title": "Example",
+    "content": {
+      "sections": [
+        {
+          "id": "s1",
+          "title": "产品概述",
+          "cards": [
+            {
+              "block": "b1"
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": "方案与范围",
+          "cards": [
+            {
+              "block": "b2"
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": "业务流程",
+          "cards": [
+            {
+              "block": "b3"
+            }
+          ]
+        },
+        {
+          "id": "s4",
+          "title": "功能与设计",
+          "cards": [
+            {
+              "block": "b4"
+            }
+          ]
+        },
+        {
+          "id": "s5",
+          "title": "验收标准",
+          "cards": [
+            {
+              "block": "b5"
+            }
+          ]
+        },
+        {
+          "id": "s6",
+          "title": "变更记录",
+          "cards": [
+            {
+              "block": "b6"
+            }
+          ]
+        }
+      ],
+      "blocks": [
+        {
+          "id": "b1",
+          "chapter": "产品概述",
+          "text": "目标与对象"
+        },
+        {
+          "id": "b2",
+          "chapter": "方案与范围",
+          "text": "方案、范围与不做项"
+        },
+        {
+          "id": "b3",
+          "chapter": "业务流程",
+          "text": "正常、异常与恢复"
+        },
+        {
+          "id": "b4",
+          "chapter": "功能与设计",
+          "text": "行为、状态、图片与接口引用"
+        },
+        {
+          "id": "b5",
+          "chapter": "验收标准",
+          "text": "相同输入下应变与应保持的结果"
+        },
+        {
+          "id": "b6",
+          "chapter": "变更记录",
+          "text": "原条目、原意见、修改与验收影响"
+        }
+      ]
+    },
+    "doc_type": "iteration"
+  }
 }
